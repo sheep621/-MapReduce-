@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Alpha Factor Factory | Ultimate Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.2/dist/echarts.min.js"></script>
+    <script src="./echarts_data.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&display=swap');
+
+        :root {
+            --glass-bg: rgba(20, 24, 44, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.06);
+            --glass-highlight: rgba(255, 255, 255, 0.12);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --neon-cyan: #00f2fe;
+            --neon-pink: #ff0844;
+            --neon-green: #38f9d7;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            padding: 30px 20px 50px 20px;
+        }
+
+        /* 优化后的流体渐变背景：深色径向渐变结合动态光球 */
+        .ambient-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            background: radial-gradient(circle at 15% 50%, #1a1f35, #0f1222);
+        }
+
+        .orb {
+            position: absolute; border-radius: 50%;
+            filter: blur(120px); opacity: 0.45;
+            animation: float 25s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
+            mix-blend-mode: screen;
+        }
+
+        .orb-1 { width: 700px; height: 700px; background: #00f2fe; top: -20%; left: -10%; animation-delay: 0s; }
+        .orb-2 { width: 600px; height: 600px; background: #ff0844; bottom: -20%; right: -10%; animation-delay: -5s; opacity: 0.2; }
+        .orb-3 { width: 800px; height: 800px; background: #4facfe; top: 30%; left: 40%; animation-delay: -10s; opacity: 0.25; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, 80px) scale(1.15); }
+        }
+
+        /* 全局进场丝滑展开动画 */
+        @keyframes slideUpFade {
+            0% { opacity: 0; transform: translateY(40px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 顶部标题栏 */
+        header {
+            width: 95%; max-width: 1600px; margin-bottom: 30px;
+            display: flex; justify-content: space-between; align-items: flex-end;
+            padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05);
+            animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        h1 {
+            font-size: 2.8rem; font-weight: 900; letter-spacing: -1px;
+            background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 20px rgba(255,255,255,0.1);
+        }
+
+        .live-status {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 0.85rem; color: var(--neon-cyan); font-weight: 600; text-transform: uppercase; letter-spacing: 2px;
+        }
+        .dot {
+            width: 8px; height: 8px; background-color: var(--neon-cyan); border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.6); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 242, 254, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+        }
+
+        /* 大屏主体网格 */
+        .dashboard-container {
+            display: flex; flex-direction: column; gap: 25px;
+            width: 95%; max-width: 1600px;
+        }
+
+        /* --- 新增：核心数据 KPI 面板 --- */
+        .kpi-row {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 25px;
+        }
+
+        .kpi-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight);
+            border-radius: 20px; padding: 25px;
+            backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+            display: flex; flex-direction: column; justify-content: center;
+            position: relative; overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s ease;
+            opacity: 0; animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 错落进场延迟 */
+        .kpi-card:nth-child(1) { animation-delay: 0.1s; }
+        .kpi-card:nth-child(2) { animation-delay: 0.2s; }
+        .kpi-card:nth-child(3) { animation-delay: 0.3s; }
+        .kpi-card:nth-child(4) { animation-delay: 0.4s; }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.02);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+        }
+
+        .kpi-title { font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; font-weight: 600; }
+        .kpi-value { font-size: 2.8rem; font-weight: 900; line-height: 1; }
+        .val-cyan { color: var(--neon-cyan); text-shadow: 0 0 20px rgba(0, 242, 254, 0.4); }
+        .val-pink { color: var(--neon-pink); text-shadow: 0 0 20px rgba(255, 8, 68, 0.4); }
+        .val-green { color: var(--neon-green); text-shadow: 0 0 20px rgba(56, 249, 215, 0.4); }
+        .val-white { color: #fff; text-shadow: 0 0 20px rgba(255, 255, 255, 0.3); }
+
+        /* 图表区域 */
+        .chart-row { display: grid; grid-template-columns: 1fr 1.5fr; gap: 25px; }
+        .trend-row { grid-template-columns: 1fr; }
+
+        .glass-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border); border-top: 1px solid var(--glass-highlight); border-left: 1px solid var(--glass-highlight);
+            border-radius: 24px; padding: 25px;
+            backdrop-filter: blur(25px) saturate(180%); -webkit-backdrop-filter: blur(25px) saturate(180%);
+            box-shadow: 0 25px 40px rgba(0,0,0,0.3);
+            position: relative; overflow: hidden;
+            transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+            opacity: 0; animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .chart-row .glass-card:nth-child(1) { animation-delay: 0.5s; }
+        .chart-row .glass-card:nth-child(2) { animation-delay: 0.6s; }
+        .trend-row .glass-card { animation-delay: 0.7s; }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 35px 50px rgba(0,0,0,0.5);
+        }
+
+        .card-title { font-size: 1.05rem; font-weight: 600; color: var(--text-muted); margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px; }
+        .chart-container { width: 100%; height: 360px; }
+        .trend-container { height: 380px; }
+
+    </style>
+</head>
+<body>
+
+<div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
+
+<header>
+    <div>
+        <h1>多头因子量化面板</h1>
+        <p style="color: var(--text-muted); margin-top: 5px;">Hadoop & Hive Distributed Data Lakehouse</p >
+    </div>
+    <div class="live-status"><div class="dot"></div> System Active</div>
+</header>
+
+<div class="dashboard-container">
+
+    <div class="kpi-row">
+        <div class="kpi-card">
+            <div class="kpi-title">强势突破总计 (Limit Up)</div>
+            <div class="kpi-value val-pink" id="kpi-limit">0</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">底部放量总计 (Surge)</div>
+            <div class="kpi-value val-cyan" id="kpi-surge">0</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">最新大盘均价 (Avg Price)</div>
+            <div class="kpi-value val-green" id="kpi-price">0.00</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">高潜标的池容量 (Pool Size)</div>
+            <div class="kpi-value val-white" id="kpi-pool">0</div>
+        </div>
+    </div>
+
+    <div class="chart-row">
+        <div class="glass-card">
+            <div class="card-title">异动信号占比</div>
+            <div id="pieChart" class="chart-container"></div>
+        </div>
+        <div class="glass-card">
+            <div class="card-title">Alpha 多头标的动能排行 Top 5</div>
+            <div id="barChart" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div class="chart-row trend-row">
+        <div class="glass-card">
+            <div class="card-title">大盘量价趋势波动监控</div>
+            <div id="trendChart" class="chart-container trend-container"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 1. 动态计算 KPI 数据并写入页面 ---
+    const safeSum = (arr) => (typeof arr !== 'undefined' ? arr.reduce((a, b) => Number(a) + Number(b), 0) : 0);
+
+    // 提取数据
+    const totalLimitUps = safeSum(typeof limitUpData !== 'undefined' ? limitUpData : []);
+    const totalSurges = safeSum(typeof surgeData !== 'undefined' ? surgeData : []);
+    const latestPrice = (typeof trendPrices !== 'undefined' && trendPrices.length > 0) ? trendPrices[trendPrices.length - 1] : 0;
+    const poolSize = typeof xAxisData !== 'undefined' ? xAxisData.length : 0;
+
+    // 数字滚动动画函数（增加丝滑感）
+    function animateValue(obj, start, end, duration, isFloat = false) {
+        let startTimestamp = null;
+        const step = (timestamp) => {
+            if (!startTimestamp) startTimestamp = timestamp;
+            const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+            // 缓动曲线 easeOutExpo
+            const easeProgress = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+            const currentVal = start + (end - start) * easeProgress;
+            obj.innerHTML = isFloat ? currentVal.toFixed(2) : Math.floor(currentVal);
+            if (progress < 1) window.requestAnimationFrame(step);
+        };
+        window.requestAnimationFrame(step);
+    }
+
+    // 绑定 KPI 数据
+    animateValue(document.getElementById('kpi-limit'), 0, totalLimitUps, 2000);
+    animateValue(document.getElementById('kpi-surge'), 0, totalSurges, 2000);
+    animateValue(document.getElementById('kpi-price'), 0, latestPrice, 2000, true);
+    animateValue(document.getElementById('kpi-pool'), 0, poolSize, 2000);
+
+
+    // --- 2. ECharts 全局配置 ---
+    const commonOptions = {
+        backgroundColor: 'transparent',
+        textStyle: { fontFamily: 'Inter, sans-serif' },
+        tooltip: {
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+            textStyle: { color: '#f8fafc' }, backdropFilter: 'blur(10px)',
+            borderRadius: 8, padding: [12, 16], transitionDuration: 0.3
+        }
+    };
+
+    // 饼图
+    var pieChart = echarts.init(document.getElementById('pieChart'));
+    pieChart.setOption({
+        ...commonOptions,
+        color: ['#00f2fe', '#4facfe', '#89216b'],
+        legend: { bottom: '0', textStyle: { color: '#94a3b8' }, icon: 'circle', itemGap: 20 },
+        series: [{
+            type: 'pie', radius: ['55%', '85%'], center: ['50%', '42%'],
+            itemStyle: { borderRadius: 10, borderColor: 'rgba(20, 24, 44, 0.8)', borderWidth: 5 },
+            label: { show: false },
+            data: typeof alertPieData !== 'undefined' ? alertPieData : []
+        }]
+    });
+
+    // 柱状图
+    var barChart = echarts.init(document.getElementById('barChart'));
+    barChart.setOption({
+        ...commonOptions,
+        legend: { top: '0', right: '0', textStyle: { color: '#94a3b8' }, icon: 'roundRect' },
+        grid: { left: '3%', right: '4%', bottom: '5%', top: '15%', containLabel: true },
+        xAxis: {
+            type: 'category', data: typeof xAxisData !== 'undefined' ? xAxisData : [],
+            axisLine: { show: false }, axisTick: { show: false },
+            axisLabel: { color: '#94a3b8', margin: 15, fontWeight: 600 }
+        },
+        yAxis: {
+            type: 'value', splitLine: { lineStyle: { color: 'rgba(255,255,255,0.03)', type: 'dashed' } },
+            axisLabel: { color: '#94a3b8' }
+        },
+        series: [
+            {
+                name: '强势突破', type: 'bar', stack: 'total', barWidth: '35%',
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#ff0844' }, { offset: 1, color: '#ffb199' }]),
+                    borderRadius: [6, 6, 0, 0]
+                },
+                data: typeof limitUpData !== 'undefined' ? limitUpData : [],
+                animationDelay: (idx) => idx * 100
+            },
+            {
+                name: '底部放量', type: 'bar', stack: 'total', barWidth: '35%',
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#00f2fe' }, { offset: 1, color: '#4facfe' }]),
+                    borderRadius: [0, 0, 6, 6]
+                },
+                data: typeof surgeData !== 'undefined' ? surgeData : [],
+                animationDelay: (idx) => idx * 100 + 100
+            }
+        ],
+        animationEasing: 'elasticOut', animationDelayUpdate: (idx) => idx * 50
+    });
+
+     // 趋势折线图
+        var trendChart = echarts.init(document.getElementById('trendChart'));
+        trendChart.setOption({
+            ...commonOptions,
+            grid: { left: '2%', right: '2%', bottom: '5%', top: '15%', containLabel: true },
+            xAxis: {
+                type: 'category', boundaryGap: false,
+                data: typeof trendDates !== 'undefined' ? trendDates : [],
+                axisLine: { show: false }, axisTick: { show: false },
+                axisLabel: { color: '#94a3b8', margin: 15 }
+            },
+            yAxis: {
+                type: 'value', scale: true,
+                splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)', type: 'dashed' } },
+                axisLabel: { color: '#94a3b8' }
+            },
+            series: [{
+                name: '全市场均价',
+                type: 'line',
+                smooth: 0.4,
+                // 1. 显示拐点圆圈，大小设置为 8
+                symbol: 'circle',
+                symbolSize: 8,
+                showSymbol: true,
+                // 2. 核心修改：强制在折线上方显示具体的数字标签
+                label: {
+                    show: true,
+                    position: 'top',
+                    color: '#f8fafc',      // 纯白字体
+                    fontSize: 14,          // 字体放大
+                    fontWeight: 'bold',    // 字体加粗
+                    distance: 10           // 距离折线稍微拉开一点，避免重叠
+                },
+                lineStyle: { width: 4, color: '#38f9d7', shadowColor: 'rgba(56, 249, 215, 0.4)', shadowBlur: 15, shadowOffsetY: 5 },
+                itemStyle: { color: '#38f9d7', borderColor: '#fff', borderWidth: 2 }, // 给拐点加一个白色小边框更精致
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: 'rgba(56, 249, 215, 0.4)' },
+                        { offset: 1, color: 'rgba(56, 249, 215, 0.0)' }
+                    ])
+                },
+                data: typeof trendPrices !== 'undefined' ? trendPrices : [],
+                animationDuration: 2000, animationEasing: 'quadraticOut'
+            }]
+        });
+
+    window.addEventListener('resize', () => { pieChart.resize(); barChart.resize(); trendChart.resize(); });
+</script>
+</body>
+</html>
